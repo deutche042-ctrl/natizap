@@ -350,11 +350,15 @@ jobs:
           tag_name: v0.10.1-rtl
           name: natizap 0.10.1 — Arabic RTL fix (unofficial)
           body: |
-            Unofficial fork build from `fix/arabic-rtl-windows`: Arabic and
-            Hebrew text is no longer reversed on Windows. Messages, statuses,
-            contact and group names and numbers are all affected.
+            Unofficial fork build from the tip of `fix/arabic-rtl-windows`:
 
-            Built by `build-fork.yml` from commit dc2b42a, with the fixes from
+            - Arabic and Hebrew text is no longer reversed on Windows
+              (messages, statuses, contact and group names, numbers).
+            - Audio stickers: the speaker on a sticker plays its sound.
+            - Attachments: each file is sent as what it is; pasted
+              pictures are photos, not documents.
+
+            Built by `build-fork.yml`, with the fixes from
             https://github.com/Murilinho145SG/natizap/pull/12.
 
             Checksums in `SHA256SUMS` are NOT signed with natizap's release
