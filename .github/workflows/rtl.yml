@@ -67,7 +67,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang libclang-dev pkg-config \
+          sudo apt-get install -y nasm clang libclang-dev pkg-config \
             libfontconfig-dev libfreetype-dev libwayland-dev \
             libxkbcommon-dev libvulkan-dev
 
@@ -81,6 +81,10 @@ jobs:
       - name: Right-to-left text test (cosmic-text)
         run: cargo test -p natizap-ui --test right_to_left
 
+      # The protocol, outbox and messages tests run on Windows below:
+      # they pull in PipeWire and FFmpeg, whose Linux build needs this
+      # runner's newer headers, and the code they cover is not
+      # platform-specific.
       - name: Clippy (natizap-ui)
         run: cargo clippy -p natizap-ui --all-targets -- -D warnings
 
@@ -98,6 +102,18 @@ jobs:
         with:
           persist-credentials: false
 
+      # natizap-messages builds FFmpeg from source, as the release does.
+      - name: Install FFmpeg build dependencies
+        shell: pwsh
+        run: |
+          if (-not (Test-Path C:\msys64)) { choco install msys2 -y --no-progress }
+          if (-not (Test-Path "C:\Program Files\LLVM")) { choco install llvm -y --no-progress }
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed nasm make diffutils perl
+          Remove-Item C:\msys64\usr\bin\link.exe -ErrorAction SilentlyContinue
+          "C:\msys64\usr\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          "LIBCLANG_PATH=C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "MSYSTEM_CARCH=x86_64" | Out-File -FilePath $env:GITHUB_ENV -Append
+
       - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
           arch: x64
@@ -112,11 +128,19 @@ jobs:
       - name: Right-to-left text test (DirectWrite)
         run: cargo test -p natizap-ui --test right_to_left
 
+      - name: Audio sticker and attachment tests
+        run: cargo test -p natizap-protocol -p natizap-outbox -p natizap-messages
+
       - name: DirectWrite tests
         run: cargo test -p gpui_windows
 
       - name: Clippy (natizap-ui)
         run: cargo clippy -p natizap-ui --all-targets -- -D warnings
+
+      # Libs only: linking the test binaries trips the linker-messages
+      # warning on FFmpeg's static libraries, which is not a lint here.
+      - name: Clippy (protocol, outbox, messages)
+        run: cargo clippy -p natizap-protocol -p natizap-outbox -p natizap-messages --lib -- -D warnings
 
       # The patched crate carries upstream's code under its own (default)
       # lints, as patches/README.md sets out, so warnings do not fail here.
