@@ -1,0 +1,73 @@
+name: preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["preview/all-four-fixes"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install build dependencies
+        shell: pwsh
+        run: |
+          if (-not (Test-Path C:\msys64)) { choco install msys2 -y --no-progress }
+          if (-not (Test-Path "C:\Program Files\LLVM")) { choco install llvm -y --no-progress }
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed nasm make diffutils perl
+          Remove-Item C:\msys64\usr\bin\link.exe
+          foreach ($tool in @("C:\msys64\usr\bin\make.exe", "C:\msys64\usr\bin\perl.exe", "C:\Program Files\LLVM\bin\libclang.dll", "C:\msys64\usr\bin\nasm.exe")) {
+            if (-not (Test-Path $tool)) { throw "missing $tool" }
+          }
+          "LIBCLANG_PATH=C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: preview-ffmpeg
+
+      - name: Build
+        shell: pwsh
+        env:
+          MSYSTEM_CARCH: x86_64
+        run: |
+          $env:PATH = "C:\msys64\usr\bin;$env:PATH"
+          cargo build --release --locked -p natizap
+
+      - name: Show why FFmpeg's configure failed
+        if: failure()
+        shell: bash
+        run: |
+          find target -path '*ffbuild/config.log' -exec tail -n 60 {} \;
+          where link || true
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path target\release\natizap.exe, LICENSE `
+            -DestinationPath "dist\natizap-preview-all-fixes-windows-x64.zip"
+
+      - name: Publish preview release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "preview-all-fixes-${{ github.run_number }}" "dist\natizap-preview-all-fixes-windows-x64.zip" --repo "${{ github.repository }}" --title "Preview: all four fixes" --notes "Windows build with PRs #22, #23, #24 and #25 combined, for testing."
