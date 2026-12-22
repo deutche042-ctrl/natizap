@@ -63,11 +63,11 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path target\release\natizap.exe, LICENSE `
-            -DestinationPath "dist\natizap-preview-all-fixes-windows-x64.zip"
+            -DestinationPath "dist/natizap-preview-all-fixes-windows-x64.zip"
 
       - name: Publish preview release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "preview-all-fixes-${{ github.run_number }}" "dist\natizap-preview-all-fixes-windows-x64.zip" --repo "${{ github.repository }}" --title "Preview: all four fixes" --notes "Windows build with PRs #22, #23, #24 and #25 combined, for testing."
+          gh release create "preview-all-fixes-${{ github.run_number }}" "dist/natizap-preview-all-fixes-windows-x64.zip" --repo "${{ github.repository }}" --title "Preview: all four fixes" --notes "Windows build with PRs #22, #23, #24 and #25 combined, for testing."
