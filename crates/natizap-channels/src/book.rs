@@ -190,10 +190,7 @@ impl ChannelBook {
             .filter_map(|channel| {
                 let path = channel.picture.clone()?;
                 let fetched = self.fetched.get(&channel.id) == Some(&path);
-                let queued = self
-                    .pending
-                    .iter()
-                    .any(|(wanted, _)| *wanted == channel.id);
+                let queued = self.pending.iter().any(|(wanted, _)| *wanted == channel.id);
                 let downloading = self.fetching_picture.as_ref() == Some(&channel.id);
                 (!fetched && !queued && !downloading).then(|| (channel.id.clone(), path))
             })
